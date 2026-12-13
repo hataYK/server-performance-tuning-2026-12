@@ -73,9 +73,7 @@ func (u *UsecaseImpl) ListEpisodes(ctx context.Context, req *ListEpisodesRequest
 	}
 	external.MergeIntoEpisodes(episodes, ads, views, recs)
 
-	go func() {
-		_ = u.external.SendViewEvents(context.WithoutCancel(ctx), episodeIDs)
-	}()
+	_ = u.external.SendViewEvents(ctx, episodeIDs)
 
 	resp := &ListEpisodesResponse{
 		Episodes: episodes,
