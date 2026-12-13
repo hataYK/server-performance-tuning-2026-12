@@ -31,3 +31,19 @@ func (e Episodes) IDs() []string {
 	}
 	return ret
 }
+
+func (e Episodes) SeriesIDs() []string {
+	ret := make([]string, 0, len(e))
+	for i := range e {
+		ret = append(ret, e[i].SeriesID)
+	}
+	return ret
+}
+
+func (e Episodes) SeasonIDs() []string {
+	ret := make([]string, 0, len(e))
+	for i := range e {
+		ret = append(ret, *e[i].SeasonID)
+	}
+	return ret
+}
