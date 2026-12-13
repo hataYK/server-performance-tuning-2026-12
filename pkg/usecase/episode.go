@@ -8,6 +8,7 @@ import (
 	"github.com/CyberAgentHack/server-performance-tuning-2026-12/pkg/external"
 	"github.com/CyberAgentHack/server-performance-tuning-2026-12/pkg/repository"
 	"github.com/aws/aws-xray-sdk-go/xray"
+	"golang.org/x/sync/errgroup"
 )
 
 type ListEpisodesRequest struct {
@@ -36,13 +37,11 @@ func (u *UsecaseImpl) ListEpisodes(ctx context.Context, req *ListEpisodesRequest
 	if err != nil {
 		return nil, errcode.New(err)
 	}
-
 	seriesIDs := episodes.SeriesIDs()
 	series, err := u.db.Series.BatchGet(ctx, seriesIDs)
 	if err != nil {
 		return nil, errcode.New(err)
 	}
-
 	seasonIDs := episodes.SeasonIDs()
 	seasons, err := u.db.Season.BatchGet(ctx, seasonIDs)
 	if err != nil {
@@ -50,16 +49,26 @@ func (u *UsecaseImpl) ListEpisodes(ctx context.Context, req *ListEpisodesRequest
 	}
 
 	episodeIDs := episodes.IDs()
-	ads, err := u.external.ListAds(ctx, episodeIDs)
-	if err != nil {
-		return nil, errcode.New(err)
-	}
-	views, err := u.external.ListViews(ctx, episodeIDs)
-	if err != nil {
-		return nil, errcode.New(err)
-	}
-	recs, err := u.external.ListRecommendations(ctx, episodeIDs)
-	if err != nil {
+
+	var (
+		ads   []external.Ad
+		views []external.View
+		recs  []external.Recommendation
+	)
+	eg, egCtx := errgroup.WithContext(ctx)
+	eg.Go(func() (err error) {
+		ads, err = u.external.ListAds(egCtx, episodeIDs)
+		return err
+	})
+	eg.Go(func() (err error) {
+		views, err = u.external.ListViews(egCtx, episodeIDs)
+		return err
+	})
+	eg.Go(func() (err error) {
+		recs, err = u.external.ListRecommendations(egCtx, episodeIDs)
+		return err
+	})
+	if err := eg.Wait(); err != nil {
 		return nil, errcode.New(err)
 	}
 	external.MergeIntoEpisodes(episodes, ads, views, recs)
